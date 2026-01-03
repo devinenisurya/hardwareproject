@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hardware Pro - Inventory & Billing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <nav class="bg-[#f96302] text-white p-4 shadow-md"> <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold uppercase tracking-tighter italic">Father's Hardware Store</h1>
+            <div class="space-x-6">
+                <button onclick="switchSection('paints')" class="hover:underline font-bold">PAINTS</button>
+                <button class="text-orange-200 cursor-not-allowed">ELECTRICAL (Coming Soon)</button>
+                <button class="text-orange-200 cursor-not-allowed">PLUMBING (Coming Soon)</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto flex flex-col md:flex-row gap-6 mt-6 p-4">
+        
+        <aside class="w-full md:w-1/4 bg-white p-6 rounded-lg shadow-sm self-start">
+            <h3 class="text-lg font-bold mb-4 border-b pb-2">Paint Inventory</h3>
+            <div class="space-y-4">
+                <input type="text" id="searchInput" placeholder="Search product or HSN..." class="w-full p-2 border rounded" onkeyup="filterProducts()">
+                
+                <div>
+                    <label class="block text-sm font-semibold">Select Brand</label>
+                    <select id="brandFilter" class="w-full p-2 border rounded" onchange="filterProducts()">
+                        <option value="All">All Brands</option>
+                        <option value="Asian Paints">Asian Paints</option>
+                        <option value="Berger">Berger</option>
+                        <option value="Nerolac">Nerolac</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-8 p-4 bg-orange-50 rounded border border-orange-200">
+                <p class="text-sm text-gray-600 italic">"Focusing on **Paints Section** first. Other sections will be unlocked in Phase 2."</p>
+            </div>
+        </aside>
+
+        <main class="w-full md:w-1/2">
+            <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                </div>
+        </main>
+
+        <aside class="w-full md:w-1/4 bg-white p-6 rounded-lg shadow-lg border-2 border-orange-500">
+            <h3 class="text-xl font-bold mb-4 flex items-center">
+                <i class="fas fa-file-invoice-dollar mr-2 text-orange-600"></i> Quick Bill
+            </h3>
+            <div id="cartItems" class="space-y-3 min-h-[200px] border-b mb-4">
+                <p class="text-gray-400 text-center italic mt-10">No items added to bill</p>
+            </div>
+            
+            <div class="space-y-2">
+                <div class="flex justify-between"><span>Subtotal:</span> <span id="subtotal">₹0.00</span></div>
+                <div class="flex justify-between text-blue-600"><span>GST (18%):</span> <span id="tax">₹0.00</span></div>
+                <div class="flex justify-between text-xl font-bold border-t pt-2 text-green-700">
+                    <span>Total:</span> <span id="total">₹0.00</span>
+                </div>
+            </div>
+            
+            <button onclick="printInvoice()" class="w-full bg-green-600 text-white font-bold py-3 mt-6 rounded hover:bg-green-700 transition">
+                PRINT INVOICE (GST)
+            </button>
+        </aside>
+
+    </div>
+
+    <script>
+        // 1. DATA: This is your database of Paint items
+        const products = [
+            { id: 1, name: "Apex Ultima White", brand: "Asian Paints", price: 8500, size: "20L", hsn: "3208", category: "paints" },
+            { id: 2, name: "Tractor Emulsion", brand: "Asian Paints", price: 450, size: "1L", hsn: "3208", category: "paints" },
+            { id: 3, name: "WeatherCoat Long Life", brand: "Berger", price: 7200, size: "20L", hsn: "3209", category: "paints" },
+            { id: 4, name: "Luxury Silk Finish", brand: "Nerolac", price: 1200, size: "4L", hsn: "3208", category: "paints" }
+        ];
+
+        let cart = [];
+
+        // 2. LOGIC: Render products to the screen
+        function displayProducts(items) {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = items.map(p => `
+                <div class="bg-white p-4 rounded shadow hover:border-orange-500 border-2 border-transparent transition cursor-pointer" onclick="addToCart(${p.id})">
+                    <span class="text-[10px] bg-gray-200 px-2 py-1 rounded font-bold">${p.brand}</span>
+                    <h4 class="font-bold text-gray-800 mt-1">${p.name}</h4>
+                    <p class="text-sm text-gray-500">Size: ${p.size} | HSN: ${p.hsn}</p>
+                    <div class="mt-3 flex justify-between items-center">
+                        <span class="text-lg font-bold text-orange-700">₹${p.price}</span>
+                        <button class="text-orange-500 hover:text-orange-700 font-bold text-xl">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 3. LOGIC: Filter functionality
+        function filterProducts() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const brand = document.getElementById('brandFilter').value;
+            
+            const filtered = products.filter(p => {
+                const matchesSearch = p.name.toLowerCase().includes(searchTerm) || p.hsn.includes(searchTerm);
+                const matchesBrand = brand === "All" || p.brand === brand;
+                return matchesSearch && matchesBrand;
+            });
+            displayProducts(filtered);
+        }
+
+        // 4. BILLING LOGIC: Cart Management
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            cart.push(product);
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const cartDiv = document.getElementById('cartItems');
+            if(cart.length === 0) {
+                cartDiv.innerHTML = `<p class="text-gray-400 text-center italic mt-10">No items added to bill</p>`;
+                return;
+            }
+
+            cartDiv.innerHTML = cart.map((item, index) => `
+                <div class="flex justify-between text-sm bg-gray-50 p-2 rounded">
+                    <span>${item.name} (${item.size})</span>
+                    <div class="font-bold">₹${item.price} 
+                        <button onclick="removeFromCart(${index})" class="text-red-500 ml-2">×</button>
+                    </div>
+                </div>
+            `).join('');
+
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
+            const tax = subtotal * 0.18; // Standard GST for Paints in India
+            const total = subtotal + tax;
+
+            document.getElementById('subtotal').innerText = `₹${subtotal.toFixed(2)}`;
+            document.getElementById('tax').innerText = `₹${tax.toFixed(2)}`;
+            document.getElementById('total').innerText = `₹${total.toFixed(2)}`;
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            updateCartUI();
+        }
+
+        function printInvoice() {
+            if(cart.length === 0) return alert("Add items to bill first!");
+            window.print();
+        }
+
+        // Initial Load
+        displayProducts(products);
+    </script>
+</body>
+</html>
